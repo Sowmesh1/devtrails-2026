@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GigShield - Parametric Insurance for Delivery Partners</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { 
+        extend: { 
+          colors: { 
+            primary: '#3B82F6', 
+            success: '#10B981' 
+          } 
+        } 
+      }
+    }
+  </script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+  <!-- Register View -->
+  <div id="registerView" class="max-w-md mx-auto mt-20 p-8 bg-white rounded-2xl shadow-xl">
+    <h1 class="text-3xl font-bold text-center text-gray-800 mb-8">🚀 GigShield</h1>
+    <h2 class="text-xl font-semibold text-center mb-6 text-primary">Join Parametric Insurance</h2>
+    <form id="registerForm" class="space-y-4">
+      <input name="name" required placeholder="Full Name" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+      <input name="phone" required placeholder="Phone Number" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+      <select name="platform" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+        <option value="">Choose Platform</option>
+        <option>Zomato</option>
+        <option>Swiggy</option>
+      </select>
+      <select name="zone" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+        <option value="">Risk Zone</option>
+        <option>low</option>
+        <option>medium</option>
+        <option>high</option>
+      </select>
+      <button type="submit" id="registerBtn" class="w-full bg-primary text-white py-3 rounded-lg font-semibold hover:bg-blue-600 transition-all">
+        🚀 Get Insured
+      </button>
+    </form>
+    <p id="registerMessage" class="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-center hidden"></p>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="dashboardView" class="max-w-4xl mx-auto p-8 hidden">
+    <div class="flex justify-between items-center mb-8">
+      <div>
+        <h1 class="text-4xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">GigShield</h1>
+        <p class="text-gray-600">Welcome back, <span id="userName"></span>!</p>
+      </div>
+      <button id="logoutBtn" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition">Logout</button>
+    </div>
+
+    <!-- Policy & Claims Cards -->
+    <div class="grid md:grid-cols-2 gap-6 mb-8">
+      <div class="bg-white p-8 rounded-2xl shadow-lg border border-gray-100">
+        <h3 class="text-2xl font-bold text-gray-800 mb-4">🛡️ Your Policy</h3>
+        <div id="policyInfo" class="text-3xl font-bold text-primary"></div>
+        <p id="maxPayout" class="text-lg text-green-600 mt-2"></p>
+        <p id="policyStatus" class="text-sm text-gray-500 mt-4"></p>
+        <p id="userDetails" class="text-xs text-gray-400"></p>
+      </div>
+      <div class="bg-white p-8 rounded-2xl shadow-lg border border-gray-100">
+        <h3 class="text-2xl font-bold text-gray-800 mb-4">💰 Claims History</h3>
+        <p id="claimsCount" class="text-lg"></p>
+        <div id="claimsList"></div>
+      </div>
+    </div>
+
+    <!-- Trigger Buttons -->
+    <div class="bg-white p-8 rounded-2xl shadow-lg">
+      <h3 class="text-2xl font-bold text-gray-800 mb-6 text-center">⚡ Simulate Triggers</h3>
+      <div class="grid md:grid-cols-3 gap-4 mb-8">
+        <button id="rainBtn" class="p-6 rounded-xl font-bold text-xl hover:scale-105 hover:shadow-2xl transition-all bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg">🌧️ Heavy Rain</button>
+        <button id="heatBtn" class="p-6 rounded-xl font-bold text-xl hover:scale-105 hover:shadow-2xl transition-all bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-lg">🌡 Extreme Heat</button>
+        <button id="outageBtn" class="p-6 rounded-xl font-bold text-xl hover:scale-105 hover:shadow-2xl transition-all bg-gradient-to-br from-gray-500 to-gray-700 text-white shadow-lg">📴 Platform Outage</button>
+      </div>
+      <div class="text-center">
+        <button id="quickRain" class="bg-gradient-to-r from-orange-500 to-red-500 text-white px-8 py-3 rounded-full font-bold text-lg hover:shadow-xl transition-all">
+          🌧️ Simulate Heavy Rain in Chennai
+        </button>
+      </div>
+    </div>
+
+    <p id="dashboardMessage" class="mt-4 p-3 bg-blue-100 text-blue-700 rounded-lg text-center hidden"></p>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white p-8 rounded-2xl text-center shadow-2xl">
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+      <p>Processing...</p>
+    </div>
+  </div>
+
+  <script>
+    let currentPhone = localStorage.getItem('gigshield_phone') || '';
+    let user = null;
+    let policies = [];
+    let claims = [];
+
+    const API_BASE = 'http://localhost:3001/api';
+
+    // Show/Hide views
+    function showView(view) {
+      document.getElementById('registerView').classList.toggle('hidden', view !== 'register');
+      document.getElementById('dashboardView').classList.toggle('hidden', view !== 'dashboard');
+    }
+
+    // Show message
+    function showMessage(elId, msg, type = 'error') {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      el.className = `mt-4 p-3 rounded-lg text-center ${type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    // Show loading
+    function showLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    // Load dashboard data
+    async function loadDashboard() {
+      if (!currentPhone) return;
+      showLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/dashboard/${currentPhone}`);
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        user = data.user;
+        policies = data.policies;
+        claims = data.claims;
+
+        // Update UI
+        document.getElementById('userName').textContent = user.name;
+        if (policies[0]) {
+          document.getElementById('policyInfo').textContent = `₹${policies[0].weeklyPremium}/week`;
+          document.getElementById('maxPayout').textContent = `Max Payout: ₹${policies[0].maxPayout}`;
+          document.getElementById('policyStatus').innerHTML = `Status: <span class="font-semibold text-success">${policies[0].status}</span>`;
+          document.getElementById('userDetails').textContent = `Zone: ${user.zone} risk | ${user.platform}`;
+        }
+        document.getElementById('claimsCount').textContent = `${claims.length} claims processed`;
+        const claimsList = document.getElementById('claimsList');
+        claimsList.innerHTML = claims.slice(0,3).map(c => `
+          <div class="mt-2 p-3 bg-green-50 rounded-lg">
+            <div class="font-semibold">${c.trigger.toUpperCase()}</div>
+            <div>₹${c.payout} paid</div>
+          </div>
+        `).join('');
+
+        showView('dashboard');
+      } catch (err) {
+        showMessage('dashboardMessage', err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Register
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const data = Object.fromEntries(formData);
+      showLoading(true);
+
+      try {
+        const res = await fetch(`${API_BASE}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if (res.ok) {
+          currentPhone = data.phone;
+          localStorage.setItem('gigshield_phone', currentPhone);
+          await loadDashboard();
+        } else {
+          showMessage('registerMessage', result.error);
+        }
+      } catch (err) {
+        showMessage('registerMessage', 'Connection error. Is server running on port 3001?');
+      } finally {
+        showLoading(false);
+      }
+    });
+
+    // Trigger event
+    async function triggerEvent(type) {
+      if (!currentPhone) return;
+      showLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/trigger/${currentPhone}/${type}`);
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        claims.unshift(data.claim);
+        showMessage('dashboardMessage', data.message, 'success');
+        // Refresh dashboard
+        document.getElementById('claimsCount').textContent = `${claims.length} claims processed`;
+        const claimsList = document.getElementById('claimsList');
+        claimsList.innerHTML = claims.slice(0,3).map(c => `
+          <div class="mt-2 p-3 bg-green-50 rounded-lg">
+            <div class="font-semibold">${c.trigger.toUpperCase()}</div>
+            <div>₹${c.payout} paid</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+        showMessage('dashboardMessage', `Trigger failed: ${err.message}`);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Event listeners for buttons
+    document.getElementById('rainBtn').onclick = () => triggerEvent('rain');
+    document.getElementById('heatBtn').onclick = () => triggerEvent('heat');
+    document.getElementById('outageBtn').onclick = () => triggerEvent('outage');
+    document.getElementById('quickRain').onclick = () => triggerEvent('rain');
+
+    document.getElementById('logoutBtn').onclick = () => {
+      localStorage.removeItem('gigshield_phone');
+      currentPhone = '';
+      showView('register');
+      document.getElementById('registerForm').reset();
+    };
+
+    // Auto load if phone saved
+    if (currentPhone) {
+      loadDashboard();
+    }
+  </script>
+</body>
+</html>
